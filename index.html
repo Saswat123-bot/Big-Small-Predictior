@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Advanced Big Small Statistical Predictor</title>
+<style>
+:root{--bg:#0e0a19;--card:#19122a;--card2:#211837;--text:#f7f4ff;--muted:#aaa0bd;--gold:#efb51c;--purple:#7652b5;--green:#43d17b;--red:#e95d72;--line:#35264e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#30204d 0,#0e0a19 48%);font-family:Inter,Arial,sans-serif;color:var(--text);min-height:100vh;padding:18px}.app{max-width:1050px;margin:auto}
+h1{text-align:center;margin:4px 0 5px;font-size:29px}.subtitle{text-align:center;color:var(--muted);font-size:13px;margin-bottom:20px}
+.card{background:linear-gradient(145deg,var(--card),#120d20);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:15px;box-shadow:0 12px 35px #0005}
+h2{font-size:17px;margin:0 0 14px}.inputrow{display:flex;gap:10px}.inputbox{flex:1}
+input[type=text]{width:100%;padding:15px;border-radius:12px;border:1px solid #4a3a60;background:#100b1d;color:white;text-align:center;font-size:22px;font-weight:900;letter-spacing:6px;text-transform:uppercase}
+button{width:100%;padding:15px;border:0;border-radius:12px;background:var(--gold);color:#17101f;font-weight:900;font-size:16px;margin-top:12px;cursor:pointer}button.secondary{background:#302247;color:#fff;border:1px solid #4a3962}
+.result{display:none;text-align:center}.label{color:var(--muted);font-size:12px;letter-spacing:1px}.pred{font-size:48px;font-weight:1000;margin:3px 0}.big{color:var(--gold)}.small{color:#b38cff}.conf{font-size:23px;font-weight:900}.meter{height:15px;background:#30273b;border-radius:20px;overflow:hidden;margin:12px auto;max-width:600px}.meter span{display:block;height:100%;transition:.5s}.note{font-size:12px;color:var(--muted);line-height:1.55}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#211837;border:1px solid var(--line);padding:12px;border-radius:12px}.stat small{color:var(--muted);display:block}.stat strong{font-size:20px;display:block;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--gold)}
+.pattern{display:inline-block;padding:6px 8px;background:#2a1d40;border:1px solid #453360;border-radius:20px;margin:3px;font-size:12px}.sequence{font-family:ui-monospace,monospace;line-height:2;word-break:break-all;color:#d9d0e8}
+details summary{cursor:pointer;font-weight:900;list-style:none}.testgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}.test{padding:9px 11px;border-radius:10px;background:#211837;border:1px solid var(--line);display:flex;justify-content:space-between}.status{font-weight:900}.err{color:var(--red);white-space:pre-wrap;font-size:12px;margin-top:10px}
+.barwrap{margin:8px 0}.barlabel{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}.bar{height:9px;background:#30273b;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%}
+.footer{font-size:11px;color:#837991;line-height:1.5}@media(max-width:650px){body{padding:10px}.grid{grid-template-columns:repeat(2,1fr)}h1{font-size:24px}.inputrow{display:block}.testgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>Advanced Big / Small Predictor</h1>
+<div class="subtitle">Deterministic 5→6 statistical sequence analysis • offline • embedded historical dataset</div>
+
+<div class="card">
+<h2>Enter exactly the last 5 results</h2>
+<div class="inputrow"><div class="inputbox">
+<input id="sequenceInput" type="text" maxlength="9" autocomplete="off" spellcheck="false" placeholder="BBSBS" aria-label="Five Big Small results">
+</div></div>
+<div class="note" style="margin-top:8px">Enter exactly five B/S results. Lowercase and optional spaces are accepted; any other character is rejected.</div>
+<button id="predictBtn">ANALYSE &amp; PREDICT NEXT</button>
+<button id="clearBtn" class="secondary">CLEAR</button>
+<div id="inputError" class="err"></div>
+</div>
+
+<div id="result" class="card result">
+<div class="label">NEXT RESULT — STATISTICAL MODEL OUTPUT</div>
+<div id="pred" class="pred">BIG</div>
+<div id="confidence" class="conf">50.0% confidence</div>
+<div class="meter"><span id="meter"></span></div>
+<div id="summary" class="note"></div>
+</div>
+
+<div id="details" style="display:none">
+<div class="card"><h2>Current Sequence Diagnostics</h2><div class="grid">
+<div class="stat"><small>Normalized input</small><strong id="diagSeq"></strong></div>
+<div class="stat"><small>Current streak</small><strong id="diagStreak"></strong></div>
+<div class="stat"><small>Switches</small><strong id="diagSwitches"></strong></div>
+<div class="stat"><small>Alternating</small><strong id="diagAlt"></strong></div>
+<div class="stat"><small>Base rate</small><strong>53.4 / 46.6</strong></div>
+<div class="stat"><small>Signals</small><strong id="diagAgreement"></strong></div>
+</div></div>
+
+<div class="card"><h2>Prediction Engine Breakdown</h2><table><thead><tr><th>Contribution</th><th>Big</th><th>Small</th><th>Evidence</th></tr></thead><tbody id="contrib"></tbody></table></div>
+
+<div class="card"><h2>Score Bar</h2>
+<div class="barwrap"><div class="barlabel"><span>BIG</span><b id="bigScoreText"></b></div><div class="bar"><i id="bigBar"></i></div></div>
+<div class="barwrap"><div class="barlabel"><span>SMALL</span><b id="smallScoreText"></b></div><div class="bar"><i id="smallBar"></i></div></div>
+</div>
+
+<div class="card"><h2>Context Match Table</h2><table><thead><tr><th>Context</th><th>Matches</th><th>Next Big</th><th>Next Small</th><th>Tendency</th></tr></thead><tbody id="table"></tbody></table></div>
+
+<div class="card"><h2>Signals</h2><div id="signals"></div></div>
+
+<div class="card"><h2>Historical Sequence</h2><div id="history" class="sequence"></div></div>
+</div>
+
+<div class="card">
+<details id="selfTestDetails"><summary>ENGINE SELF-TEST</summary>
+<div id="testStatus" style="margin-top:12px"></div>
+<div class="testgrid" id="testGrid"></div>
+<div id="testError" class="err"></div>
+<button id="selfTestBtn" class="secondary">RUN SELF-TEST</button>
+</details>
+</div>
+
+<div class="card footer"><b>GitHub Pages / Static Hosting:</b> This application uses no server-side code, API calls, external libraries, or network requests. It can be hosted directly as a static site.</div>
+
+<div class="card footer"><b>Important:</b> This is a deterministic historical pattern-analysis tool, not a guaranteed predictor. If the underlying game is random, previous outcomes do not determine the next outcome. Confidence is a model score, not a real probability or guarantee.</div>
+</div>
+
+<script>
+"use strict";
+
+/* The supplied historical sequence is the only embedded historical dataset. */
+const BLOCKS=[
+"BBSSBSBSBB","BSBSSBSBSS","BBBSSSBSBS","SSSBBBSBSB",
+"SSBBBBSBSB","SBBBSSBSBS","BBSSBBBSSS","BBBSSSBBSS",
+"BBSBBSSBBS","SSSBBBSBSB","BSSSSBBSBS","BBBBBSBBBB"
+];
+const HISTORICAL=BLOCKS.join("");
+const BASE={B:0.534,S:0.466};
+
+/* Supplied strong-pattern table, treated as historical metadata rather than prediction rules. */
+const STRONG4={SBSB:11,BSBS:11,BBSS:10,SBBB:10,SSBB:10,BBBS:9,BSSB:8};
+const STRONG5={BSBSB:7,SBBBS:7,SBSBS:6,SSBBB:6,BBSSB:5,SBSBB:5,BBBSB:5,BBSBS:5,BSSBB:5,BBSSS:5,SSSBB:5,SBBSS:5};
+
+function finite(x){return Number.isFinite(x)?x:0;}
+function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
+function pct(n,d){return d?Math.round(n/d*100):0;}
+function normalizeInput(raw){
+  if(typeof raw!=="string") throw new Error("Input must be text.");
+  const cleaned=raw.replace(/\s+/g,"").toUpperCase();
+  if(cleaned.length===0) throw new Error("Please enter exactly 5 Big/Small results.");
+  if(!/^[BS]+$/.test(cleaned)) throw new Error("Invalid characters. Use only B and S, with optional spaces.");
+  if(cleaned.length!==5) throw new Error(cleaned.length<5?"Fewer than 5 results supplied.":"More than 5 results supplied.");
+  return cleaned;
+}
+function countNext(ctx){
+  const out={B:0,S:0,n:0};
+  for(let i=0;i+ctx.length<HISTORICAL.length;i++){
+    if(HISTORICAL.slice(i,i+ctx.length)===ctx){
+      const next=HISTORICAL[i+ctx.length];
+      if(next==="B"||next==="S"){out[next]++;out.n++;}
+    }
+  }
+  return out;
+}
+function fiveCounts(){
+  const out={};
+  for(let i=0;i+5<=HISTORICAL.length;i++){
+    const p=HISTORICAL.slice(i,i+5);
+    out[p]=(out[p]||0)+1;
+  }
+  return out;
+}
+const FIVE_COUNTS=fiveCounts();
+
+function streak(seq){
+  let n=1;
+  for(let i=seq.length-1;i>0&&seq[i]===seq[i-1];i--)n++;
+  return n;
+}
+function switchCount(seq){
+  let n=0; for(let i=1;i<seq.length;i++) if(seq[i]!==seq[i-1])n++; return n;
+}
+function alternating(seq){return switchCount(seq)===seq.length-1;}
+function bayesRate(r,priorB=BASE.B,k=4){
+  /* Beta-style smoothing: prior pseudo-counts total k. */
+  const b=finite(r.B)+priorB*k,s=finite(r.S)+(1-priorB)*k;
+  return b/(b+s);
+}
+function evidenceContribution(rate,weight){
+  const edge=finite(rate)-0.5;
+  return {B:finite(weight*edge),S:finite(-weight*edge)};
+}
+function add(c,x){c.B+=finite(x.B);c.S+=finite(x.S);}
+
+function score(seq){
+  const rows=[];
+  const weights={1:0.9,2:1.35,3:1.8,4:2.5,5:3.5};
+  [1,2,3,4,5].forEach(len=>{
+    const ctx=seq.slice(-len), r=countNext(ctx);
+    const smoothed=bayesRate(r);
+    rows.push({len,ctx,r,smoothed,weight:weights[len]});
+  });
+
+  const c={
+    exact5:{B:0,S:0},ctx4:{B:0,S:0},ctx3:{B:0,S:0},ctx2:{B:0,S:0},
+    transition:{B:0,S:0},alternation:{B:0,S:0},streak:{B:0,S:0},
+    base:{B:0,S:0},reliability:{B:0,S:0},agreement:{B:0,S:0}
+  };
+  const signals=[];
+
+  /* Exact 5-pattern continuation evidence. */
+  const exact=rows[4];
+  if(exact.r.n>0){
+    add(c.exact5,evidenceContribution(exact.smoothed,exact.weight));
+    signals.push("Exact 5-pattern continuation available.");
+  }else if(FIVE_COUNTS[seq]){
+    signals.push("Pattern frequency available, continuation frequency unavailable.");
+  }else{
+    signals.push("No exact 5-pattern occurrence in the embedded historical sequence.");
+  }
+
+  /* 4/3/2 contexts. */
+  [rows[3],rows[2],rows[1]].forEach(r=>{
+    const key="ctx"+r.len;
+    if(r.r.n>0){add(c[key],evidenceContribution(r.smoothed,r.weight));}
+  });
+
+  /* First-order transition = 1-result context. */
+  const one=rows[0];
+  if(one.r.n>0) add(c.transition,evidenceContribution(one.smoothed,one.weight));
+
+  /* Alternation signal, only when the complete 5-result input alternates. */
+  if(alternating(seq)){
+    const next=seq[4]==="B"?"S":"B";
+    c.alternation[next]+=1.35;
+    signals.push("Full sequence is alternating; alternation signal points to "+(next==="B"?"Big":"Small")+".");
+  }
+
+  /* Streak signal uses historical continuation following the current run context. */
+  const run=streak(seq);
+  if(run>=2){
+    const sr=countNext(seq.slice(-Math.min(run,4)));
+    if(sr.n>0){
+      const rate=bayesRate(sr);
+      add(c.streak,evidenceContribution(rate,1.1));
+      signals.push("Current "+run+"-result "+(seq[4]==="B"?"Big":"Small")+" streak detected.");
+    }else signals.push("Current "+run+"-result streak detected; no matching continuation sample.");
+  }
+
+  /* Base-rate contribution: supplied 53.4% Big / 46.6% Small. */
+  c.base.B=0.42*(BASE.B-0.5);
+  c.base.S=0.42*(BASE.S-0.5);
+
+  /* Sample-size reliability: evidence is attenuated for sparse contexts. */
+  const totalSamples=rows.reduce((a,r)=>a+r.r.n,0);
+  const reliability=clamp(totalSamples/40,0,1);
+  const preB=Object.values(c).reduce((a,v)=>a+v.B,0);
+  const preS=Object.values(c).reduce((a,v)=>a+v.S,0);
+  c.reliability.B=finite(preB*(reliability-1)*0.18);
+  c.reliability.S=finite(preS*(reliability-1)*0.18);
+
+  /* Agreement/conflict adjustment based on independent context directions. */
+  const dirs=[];
+  rows.slice(1,5).forEach(r=>{if(r.r.n>=2)dirs.push(r.smoothed>0.5?1:r.smoothed<0.5?-1:0);});
+  if(alternating(seq))dirs.push(seq[4]==="B"?-1:1);
+  const nonzero=dirs.filter(Boolean), agree=nonzero.filter(x=>x===Math.sign(preB-preS)).length, conflict=nonzero.filter(x=>x!==Math.sign(preB-preS)).length;
+  const agreementLevel=nonzero.length?((agree-conflict)/nonzero.length):0;
+  c.agreement.B=finite(0.22*agreementLevel);
+  c.agreement.S=finite(-0.22*agreementLevel);
+
+  let big=0,small=0;
+  Object.values(c).forEach(v=>{big+=finite(v.B);small+=finite(v.S);});
+  if(!Number.isFinite(big)||!Number.isFinite(small)){big=0;small=0;}
+
+  /* Scores are displayed as positive evidence magnitudes around a neutral floor. */
+  const finalB=100+big*100, finalS=100+small*100;
+  const absB=Math.abs(finalB),absS=Math.abs(finalS);
+  let prediction=finalB>=finalS?"B":"S";
+  if(Math.abs(finalB-finalS)<1e-9) prediction=BASE.B>=BASE.S?"B":"S";
+
+  const separation=Math.abs(finalB-finalS)/(Math.abs(finalB)+Math.abs(finalS)+1);
+  const confidence=clamp(50+separation*85,50,85);
+  const low=separation<0.035;
+  const scoreOut={B:finite(finalB),S:finite(finalS)};
+
+  return {prediction,bigScore:scoreOut.B,smallScore:scoreOut.S,confidence:finite(confidence),low,rows,contrib:c,signals,streak:run,switches:switchCount(seq),alternating:alternating(seq),agreement:agreementLevel,reliability};
+}
+
+function fmt(x){return Number.isFinite(x)?(Math.round(x*100)/100).toFixed(2):"0.00";}
+function tendency(r){if(!r.n)return "No match";if(r.B===r.S)return "Neutral";return r.B>r.S?"Big "+pct(r.B,r.n)+"%":"Small "+pct(r.S,r.n)+"%";}
+function esc(x){return String(x).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));}
+
+function render(seq,m){
+  const result=document.getElementById("result"),details=document.getElementById("details");
+  result.style.display="block";details.style.display="block";
+  const p=document.getElementById("pred");p.textContent=m.prediction==="B"?"BIG":"SMALL";p.className="pred "+(m.prediction==="B"?"big":"small");
+  document.getElementById("confidence").textContent=fmt(m.confidence)+"% confidence";
+  document.getElementById("meter").style.width=clamp(m.confidence,0,100)+"%";
+  document.getElementById("meter").style.background=m.prediction==="B"?"var(--gold)":"var(--purple)";
+  let summary=m.low?"LOW CONFIDENCE — insufficient statistical separation. ":"";
+  const ex=m.rows[4];
+  summary+=(ex.r.n?`Exact 5-result context: ${ex.r.B} Big / ${ex.r.S} Small across ${ex.r.n} continuation observations. `:"Exact 5-result continuation is unavailable. ")+
+    `The final outcome is selected from weighted statistical evidence, smoothed for small samples, plus the supplied 53.4%/46.6% base rate.`;
+  document.getElementById("summary").textContent=summary;
+
+  document.getElementById("diagSeq").textContent=seq;
+  document.getElementById("diagStreak").textContent=(seq[4]==="B"?"B":"S")+" × "+m.streak;
+  document.getElementById("diagSwitches").textContent=m.switches;
+  document.getElementById("diagAlt").textContent=m.alternating?"YES":"NO";
+  document.getElementById("diagAgreement").textContent=m.agreement>0?"AGREEMENT":m.agreement<0?"CONFLICT":"MIXED";
+
+  const names={exact5:"Exact 5-pattern",ctx4:"4-context",ctx3:"3-context",ctx2:"2-context",transition:"Transition",alternation:"Alternation",streak:"Streak",base:"Base-rate",reliability:"Reliability adjustment",agreement:"Agreement adjustment"};
+  const ev={exact5:m.rows[4],ctx4:m.rows[3],ctx3:m.rows[2],ctx2:m.rows[1],transition:m.rows[0]};
+  document.getElementById("contrib").innerHTML=Object.keys(m.contrib).map(k=>{
+    const v=m.contrib[k], evidence=ev[k];
+    let e="";
+    if(evidence)e=evidence.r.n?`${evidence.r.n} match(es), smoothed Big ${(evidence.smoothed*100).toFixed(1)}%`:"No continuation match";
+    else if(k==="alternation")e=m.alternating?"alternating structure":"not active";
+    else if(k==="streak")e=`current streak ${m.streak}`;
+    else if(k==="base")e="53.4% Big / 46.6% Small";
+    else if(k==="reliability")e=`sample reliability ${(m.reliability*100).toFixed(1)}%`;
+    else e=m.agreement>0?"signals agree":m.agreement<0?"signals conflict":"neutral/mixed";
+    return `<tr><td><b>${names[k]}</b></td><td>${fmt(v.B)}</td><td>${fmt(v.S)}</td><td>${esc(e)}</td></tr>`;
+  }).join("")+
+  `<tr><td><b>Final Big score</b></td><td colspan="2"><b>${fmt(m.bigScore)}</b></td><td>Actual model score</td></tr>`+
+  `<tr><td><b>Final Small score</b></td><td colspan="2"><b>${fmt(m.smallScore)}</b></td><td>Actual model score</td></tr>`;
+
+  document.getElementById("bigScoreText").textContent=fmt(m.bigScore);
+  document.getElementById("smallScoreText").textContent=fmt(m.smallScore);
+  const max=Math.max(m.bigScore,m.smallScore,1);
+  document.getElementById("bigBar").style.width=clamp(m.bigScore/max*100,0,100)+"%";document.getElementById("bigBar").style.background="var(--gold)";
+  document.getElementById("smallBar").style.width=clamp(m.smallScore/max*100,0,100)+"%";document.getElementById("smallBar").style.background="var(--purple)";
+
+  document.getElementById("table").innerHTML=m.rows.map(x=>`<tr><td><b>${x.ctx}</b></td><td>${x.r.n}</td><td>${x.r.B}</td><td>${x.r.S}</td><td>${tendency(x.r)}</td></tr>`).join("");
+  document.getElementById("signals").innerHTML=m.signals.map(x=>`<span class="pattern">${esc(x)}</span>`).join("")+
+    `<span class="pattern">${m.agreement>0?"Signal agreement detected":m.agreement<0?"Signal conflict detected":"No strong agreement/conflict"}</span>`+
+    (m.rows[4].r.n===0&&FIVE_COUNTS[seq]?`<span class="pattern">Pattern frequency available, continuation frequency unavailable.</span>`:"");
+  document.getElementById("history").textContent=HISTORICAL.split("").join(" ");
+}
+
+function getInput(){return normalizeInput(document.getElementById("sequenceInput").value);}
+function runPrediction(){
+  const err=document.getElementById("inputError");err.textContent="";
+  try{const seq=getInput();render(seq,score(seq));document.getElementById("result").scrollIntoView({behavior:"smooth",block:"start"});}
+  catch(e){document.getElementById("result").style.display="none";document.getElementById("details").style.display="none";err.textContent=e&&e.message?e.message:"Unexpected calculation error.";}}
+function clearAll(){document.getElementById("sequenceInput").value="";document.getElementById("inputError").textContent="";document.getElementById("result").style.display="none";document.getElementById("details").style.display="none";}
+
+function selfTest(){
+  const tests={};
+  const all=[];
+  for(let i=0;i<32;i++) all.push(i.toString(2).padStart(5,"0").replace(/0/g,"S").replace(/1/g,"B"));
+  try{tests["32-input test"]=all.every(x=>{const r=score(x);return (r.prediction==="B"||r.prediction==="S")&&Number.isFinite(r.bigScore)&&Number.isFinite(r.smallScore)&&Number.isFinite(r.confidence)&&r.confidence>=0&&r.confidence<=100;});}catch(e){tests["32-input test"]=false;}
+  try{tests["Pattern lookup"]=typeof FIVE_COUNTS==="object"&&all.every(x=>{const r=countNext(x);return Number.isInteger(r.B)&&Number.isInteger(r.S)&&r.n===r.B+r.S;});}catch(e){tests["Pattern lookup"]=false;}
+  try{tests["Streak calculation"]=streak("BBBBB")===5&&streak("BBSBB")===2&&streak("SSSSB")===1;}catch(e){tests["Streak calculation"]=false;}
+  try{tests["Alternation calculation"]=alternating("BSBSB")&&alternating("SBSBS")&&!alternating("BBSBS");}catch(e){tests["Alternation calculation"]=false;}
+  try{tests["Weighted scoring"]=all.every(x=>{const r=score(x);return Number.isFinite(r.bigScore)&&Number.isFinite(r.smallScore);});}catch(e){tests["Weighted scoring"]=false;}
+  try{tests["Confidence calculation"]=all.every(x=>{const r=score(x);return Number.isFinite(r.confidence)&&r.confidence>=0&&r.confidence<=100;});}catch(e){tests["Confidence calculation"]=false;}
+  try{tests["Input validation"]=normalizeInput(" b B s B s ")==="BB SBS".replace(/\s/g,"")&&(()=>{try{normalizeInput("BBBB");return false}catch(_){return true}})()&&(()=>{try{normalizeInput("BBBBBX");return false}catch(_){return true}})();}catch(e){tests["Input validation"]=false;}
+  try{tests["NaN/Infinity check"]=all.every(x=>{const r=score(x);return Object.values(r.contrib).every(v=>Number.isFinite(v.B)&&Number.isFinite(v.S))&&Number.isFinite(r.bigScore)&&Number.isFinite(r.smallScore)&&Number.isFinite(r.confidence);});}catch(e){tests["NaN/Infinity check"]=false;}
+  const ok=Object.values(tests).every(Boolean);
+  document.getElementById("testStatus").innerHTML=`Engine status: <b class="${ok?"good":"bad"}">${ok?"PASS":"FAIL"}</b>`;
+  document.getElementById("testGrid").innerHTML=Object.entries(tests).map(([k,v])=>`<div class="test"><span>${esc(k)}</span><span class="status ${v?"good":"bad"}">${v?"PASS":"FAIL"}</span></div>`).join("");
+  document.getElementById("testError").textContent=ok?"All automated checks executed successfully.":"One or more automated checks failed.";
+  return ok;
+}
+document.getElementById("predictBtn").addEventListener("click",runPrediction);
+document.getElementById("clearBtn").addEventListener("click",clearAll);
+document.getElementById("selfTestBtn").addEventListener("click",selfTest);
+document.getElementById("sequenceInput").addEventListener("keydown",e=>{if(e.key==="Enter")runPrediction();});
+selfTest();
+</script>
+</body>
+</html>
